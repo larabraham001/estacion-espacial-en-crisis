@@ -1,6 +1,8 @@
 #pragma once
 #include <SFML/Graphics.hpp>   // sf::RenderWindow, la ventana del juego
 
+enum class Estado { Menu, Jugando, Victoria, Derrota }; // Pantallas del juego
+
 class Juego
 {
     private:
@@ -9,8 +11,8 @@ class Juego
         void dibujar();
 
         sf::RenderWindow ventana;
-        // temporal: el círculo de prueba, lo quitamos más adelante
         sf::CircleShape jugador;
+        Estado estado;      // En qué pantalla estamos
     
     public:
         Juego();          // crea la ventana
