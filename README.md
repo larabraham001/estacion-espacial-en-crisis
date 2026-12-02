@@ -24,3 +24,11 @@ Proyecto final de Estructura de Datos II. Videojuego 2D en C++ con SFML 3.
     ./build/EstacionEnCrisis
 
 La primera compilación tarda varios minutos porque descarga y compila SFML.
+
+## Créditos
+
+- **Fuente de texto:** [DejaVu Sans](https://dejavu-fonts.github.io/), con licencia libre
+  (derivada de la licencia de Bitstream Vera). El texto completo de la licencia está en
+  `assets/fuentes/`.
+- **Biblioteca gráfica:** [SFML 3](https://www.sfml-dev.org/), descargada automáticamente
+  por CMake.
