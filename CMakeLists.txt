@@ -17,5 +17,6 @@ FetchContent_Declare(SFML
     GIT_SHALLOW ON)
 FetchContent_MakeAvailable(SFML)
 
-add_executable(EstacionEnCrisis src/main.cpp)
+file(GLOB_RECURSE FUENTES CONFIGURE_DEPENDS src/*.cpp)
+add_executable(EstacionEnCrisis ${FUENTES})
 target_link_libraries(EstacionEnCrisis PRIVATE SFML::Graphics)
