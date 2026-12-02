@@ -19,4 +19,6 @@ FetchContent_MakeAvailable(SFML)
 
 file(GLOB_RECURSE FUENTES CONFIGURE_DEPENDS src/*.cpp)
 add_executable(EstacionEnCrisis ${FUENTES})
+target_compile_definitions(EstacionEnCrisis PRIVATE
+    RUTA_ASSETS="${CMAKE_SOURCE_DIR}/assets/")
 target_link_libraries(EstacionEnCrisis PRIVATE SFML::Graphics)
