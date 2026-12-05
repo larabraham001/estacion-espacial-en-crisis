@@ -3,21 +3,22 @@
 
 using namespace std;
 
-void Nave::agregarSala(string nombre)
+void Nave::agregarSala(string nombre, int med)
 {
     Sala nueva;
 
     nueva.id = salas.size();
     nueva.nombre = nombre;
+    nueva.medidaHabitacion = med;
 
     salas.push_back(nueva);
     conexiones.push_back({});
 }
 
-void Nave::conectar(int a, int b)
+void Nave::conectar(int a, int b, int dis)
 {
-    conexiones[a].push_back(b);
-    conexiones[b].push_back(a);
+    conexiones[a].push_back({b, dis});
+    conexiones[b].push_back({a, dis});
 }
 
 void Nave::mostrarMapa()
@@ -28,9 +29,10 @@ void Nave::mostrarMapa()
     {
         cout << salas[i].nombre << " conecta con: ";
 
-        for(int vecino : conexiones[i])
+        for(const Conexion& conexion : conexiones[i])
         {
-            cout << salas[vecino].nombre << " ";
+            cout << salas[conexion.destino].nombre
+                 << "(" << conexion.distancia << "m) ";
         }
 
         cout << endl;
@@ -45,21 +47,23 @@ void Nave::mostrarMovimientos(int salaActual)
 
     cout << "\nPuedes ir a:\n";
 
-    for(int vecino : conexiones[salaActual])
+    for(const Conexion& conexion : conexiones[salaActual])
     {
-        cout << vecino
+        cout << conexion.destino
              << " - "
-             << salas[vecino].nombre
+             << salas[conexion.destino].nombre
+             << " Distancia: "
+             << conexion.distancia
+             << "m"
              << endl;
     }
 }
 
-bool Nave::esVecina(int origen, int destino)
-{
-    for(int vecino : conexiones[origen])
-    {
-        if(vecino == destino)
+bool Nave::esVecina(int origen, int destino){
+    for(const Conexion& conexion : conexiones[origen]){
+        if(conexion.destino == destino){
             return true;
+        }
     }
 
     return false;

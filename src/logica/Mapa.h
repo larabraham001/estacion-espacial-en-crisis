@@ -8,22 +8,29 @@ struct Sala
 {
     int id;
     std::string nombre;
+    int medidaHabitacion;
 
     bool tieneEvento = false;
     bool sabotajeActivo = false;
     bool visitada = false;
 };
 
+struct Conexion
+{
+    int destino;
+    int distancia;
+};
+
 class Nave
 {
 private:
     std::vector<Sala> salas;
-    std::vector<std::vector<int>> conexiones;
+    std::vector<std::vector<Conexion>> conexiones;
 
 public:
-    void agregarSala(std::string nombre);
+    void agregarSala(std::string nombre, int med);
 
-    void conectar(int a, int b);
+    void conectar(int a, int b, int dis);
 
     void mostrarMapa();
 
