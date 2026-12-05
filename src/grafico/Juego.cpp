@@ -6,8 +6,7 @@
 using namespace sf;
 using namespace std;
 
-Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis"), 
-                 estado(Estado::Menu)
+Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
 {
     ventana.setFramerateLimit(60);
     jugador.setRadius(20.f);
@@ -19,6 +18,26 @@ Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis"),
         cerr << "No se pudo cargar la fuente\n";
         ventana.close();   // sin fuente no seguimos; ejecutar() termina solo
     }
+
+    pila.push(Estado::Menu);
+}
+
+void Juego::irA(Estado nuevo)
+{
+    while (!pila.empty())   // la pila no tiene clear(), se vacía así
+        pila.pop();
+    pila.push(nuevo);
+}
+
+void Juego::apilar(Estado nuevo)
+{
+    pila.push(nuevo);
+}
+
+void Juego::volver()
+{
+    if (pila.size() > 1)    // nunca dejamos la pila vacía
+        pila.pop();
 }
 
 void Juego::procesarEventos()
@@ -30,28 +49,43 @@ void Juego::procesarEventos()
 
         if (const auto* tecla = evento->getIf<Event::KeyPressed>())
         {
-            switch (estado)
+            switch (pila.top())
             {
                 case Estado::Menu:
                     if (tecla->code == Keyboard::Key::Enter)
-                        estado = Estado::Jugando;
+                        irA(Estado::Jugando);
+                    else if (tecla->code == Keyboard::Key::H)
+                        apilar(Estado::Ayuda);
                     else if (tecla->code == Keyboard::Key::Escape)
                         ventana.close();
                     break;
 
                 case Estado::Jugando:
-                    if (tecla->code == Keyboard::Key::Escape)
-                        estado = Estado::Menu;
+                    if (tecla->code == Keyboard::Key::Escape || tecla->code == Keyboard::Key::P)
+                        apilar(Estado::Pausa);
                     else if (tecla->code == Keyboard::Key::V)
-                        estado = Estado::Victoria;   // temporal, para probar
+                        irA(Estado::Victoria);   // temporal, para probar
                     else if (tecla->code == Keyboard::Key::D)
-                        estado = Estado::Derrota;    // temporal, para probar
+                        irA(Estado::Derrota);    // temporal, para probar
+                    break;
+                
+                case Estado::Pausa:
+                    if (tecla->code == Keyboard::Key::Escape || tecla->code == Keyboard::Key::P)
+                        volver();
+                    else if (tecla->code == Keyboard::Key::H)
+                        apilar(Estado::Ayuda);
+                    else if (tecla->code == Keyboard::Key::M)
+                        irA(Estado::Menu);
+                    break;
+                case Estado::Ayuda:
+                    if (tecla->code == Keyboard::Key::Escape || tecla->code == Keyboard::Key::H)
+                        volver();
                     break;
 
                 case Estado::Victoria:
                 case Estado::Derrota:
                     if (tecla->code == Keyboard::Key::Enter)
-                        estado = Estado::Menu;
+                        irA(Estado::Menu);
                     break;
             }
         }
@@ -65,35 +99,54 @@ void Juego::actualizar()
 
 void Juego::dibujar()
 {
-    switch (estado)
+    switch (pila.top())
     {
         case Estado::Menu:
             ventana.clear(Color(20, 20, 40));
             dibujarTexto("ESTACION ESPACIAL EN CRISIS", 36, 120.f, 200.f);
             dibujarTexto("Presiona ENTER para jugar", 24, 240.f, 320.f);
             dibujarTexto("ESC para salir", 18, 330.f, 380.f, Color(150, 150, 150));
+            dibujarTexto("H para ayuda", 18, 340.f, 350.f, Color(150, 150, 150));
             break;
         
         case Estado::Jugando:
-            ventana.clear(sf::Color(10, 40, 20));
+            ventana.clear(Color(10, 40, 20));
             ventana.draw(jugador);
             dibujarTexto("JUGANDO", 20, 20.f, 20.f);
-            dibujarTexto("ESC menu  |  V victoria  |  D derrota  (solo pruebas)", 16,
-                         20.f, 560.f, sf::Color(150, 150, 150));
+            dibujarTexto("ESC/P pausa  |  V victoria  |  D derrota", 16,
+                         20.f, 560.f, Color(150, 150, 150));
+            break;
+
+        case Estado::Pausa:
+        {
+            ventana.clear(Color(10, 40, 20));
+            ventana.draw(jugador);                          // la partida se sigue viendo
+            RectangleShape velo({800.f, 600.f});
+            velo.setFillColor(Color(0, 0, 0, 160));     // negro, algo transparente
+            ventana.draw(velo);
+            dibujarTexto("PAUSA", 48, 320.f, 180.f);
+            dibujarTexto("ESC/P continuar  |  H ayuda  |  M menu", 20, 190.f, 300.f);
+            break;
+        }
+
+        case Estado::Ayuda:
+            ventana.clear(Color(20, 20, 40));
+            dibujarTexto("AYUDA", 48, 320.f, 180.f);
+            dibujarTexto("H/ESC para volver", 20, 190.f, 300.f);
             break;
 
         case Estado::Victoria:
-            ventana.clear(sf::Color(20, 80, 20));
-            dibujarTexto("MISION CUMPLIDA", 48, 190.f, 200.f, sf::Color(180, 255, 180));
+            ventana.clear(Color(20, 80, 20));
+            dibujarTexto("MISION CUMPLIDA", 48, 190.f, 200.f, Color(180, 255, 180));
             dibujarTexto("La estacion esta a salvo", 24, 270.f, 300.f);
-            dibujarTexto("ENTER para volver al menu", 20, 285.f, 400.f, sf::Color(200, 200, 200));
+            dibujarTexto("ENTER para volver al menu", 20, 285.f, 400.f, Color(200, 200, 200));
             break;
 
         case Estado::Derrota:
-            ventana.clear(sf::Color(80, 20, 20));
-            dibujarTexto("ESTACION PERDIDA", 48, 175.f, 200.f, sf::Color(255, 120, 120));
+            ventana.clear(Color(80, 20, 20));
+            dibujarTexto("ESTACION PERDIDA", 48, 175.f, 200.f, Color(255, 120, 120));
             dibujarTexto("El saboteador gano esta vez", 24, 250.f, 300.f);
-            dibujarTexto("ENTER para volver al menu", 20, 285.f, 400.f, sf::Color(200, 200, 200));
+            dibujarTexto("ENTER para volver al menu", 20, 285.f, 400.f, Color(200, 200, 200));
             break;
     }
     

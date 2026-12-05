@@ -22,3 +22,4 @@ add_executable(EstacionEnCrisis ${FUENTES})
 target_compile_definitions(EstacionEnCrisis PRIVATE
     RUTA_ASSETS="${CMAKE_SOURCE_DIR}/assets/")
 target_link_libraries(EstacionEnCrisis PRIVATE SFML::Graphics)
+target_include_directories(EstacionEnCrisis PRIVATE src)
