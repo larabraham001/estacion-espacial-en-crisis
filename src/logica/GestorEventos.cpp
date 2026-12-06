@@ -39,4 +39,25 @@ int GestorEventos::contarAmenazasActivas() const {
 int GestorEventos::contarAmenazas() const {
     return static_cast<int>(amenazas.size());
 }
+void GestorEventos::programarEvento(const Evento& evento) {
+    eventos.push(evento);
+}
+bool GestorEventos::hayEventos() const {
+    return !eventos.empty();
+}
 
+bool GestorEventos::obtenerEventoDelTurno(int turnoActual, Evento& evento) {
+
+    if (eventos.empty()) {
+        return false;
+    }
+
+    if (eventos.top().getTurno() > turnoActual) {
+        return false;
+    }
+
+    evento = eventos.top();
+    eventos.pop();
+
+    return true;
+}
