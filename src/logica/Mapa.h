@@ -41,6 +41,7 @@ public:
     std::string obtenerNombre(int id);
 
     int cantidadSalas();
+    const std::vector<std::vector<Conexion>>& obtenerConexiones() const;
 };
 
 #endif

@@ -78,6 +78,11 @@ int Nave::cantidadSalas()
 {
     return salas.size();
 }
+const std::vector<std::vector<Conexion>>& Nave::obtenerConexiones() const
+{
+    return conexiones;
+}
+int main()
 
 
 /*int main()
