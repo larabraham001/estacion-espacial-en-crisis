@@ -83,6 +83,9 @@ const std::vector<std::vector<Conexion>>& Nave::obtenerConexiones() const
     return conexiones;
 }
 int main()
+
+
+/*int main()
 {
     Nave nave;
 
@@ -136,4 +139,4 @@ int main()
     }
 
     return 0;
-}
+}*/
