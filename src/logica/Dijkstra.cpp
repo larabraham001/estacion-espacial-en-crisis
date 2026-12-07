@@ -12,7 +12,7 @@ std::vector<int> Dijkstra::encontrarRuta(
     int origen,
     int destino)
 {
-    int cantidad = grafo.size();
+    int cantidad = static_cast<int>(grafo.size());
 
     // Validar las salas de origen y destino
     if (origen < 0 || destino < 0 ||
@@ -21,13 +21,14 @@ std::vector<int> Dijkstra::encontrarRuta(
         return {};
     }
 
-    const int INF = std::numeric_limits<int>::max();
+    const long long INF = std::numeric_limits<long long>::max();
 
-    std::vector<int> distancias(cantidad, INF);
+    std::vector<long long> distancias(cantidad, INF);
     std::vector<int> anteriores(cantidad, -1);
 
     // Cola de prioridad: primero sale la menor distancia
-    using Nodo = std::pair<int, int>;
+    using Nodo = std::pair<long long, int>;
+
     std::priority_queue<
         Nodo,
         std::vector<Nodo>,
@@ -39,7 +40,7 @@ std::vector<int> Dijkstra::encontrarRuta(
 
     while (!pendientes.empty())
     {
-        int distanciaActual = pendientes.top().first;
+        long long distanciaActual = pendientes.top().first;
         int salaActual = pendientes.top().second;
         pendientes.pop();
 
@@ -51,10 +52,25 @@ std::vector<int> Dijkstra::encontrarRuta(
 
         for (const Conexion& conexion : grafo[salaActual])
         {
+            // Validar destino de la conexión
+            if (conexion.destino < 0 ||
+                conexion.destino >= cantidad)
+            {
+                return {};
+            }
+
+            // Dijkstra no admite pesos negativos
             if (conexion.distancia < 0)
                 return {};
 
-            int nuevaDistancia =
+            // Evitar desbordamiento
+            if (distanciaActual >
+                INF - conexion.distancia)
+            {
+                return {};
+            }
+
+            long long nuevaDistancia =
                 distanciaActual + conexion.distancia;
 
             if (nuevaDistancia < distancias[conexion.destino])
