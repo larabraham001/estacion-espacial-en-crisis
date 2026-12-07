@@ -80,7 +80,7 @@ int Nave::cantidadSalas()
 }
 
 
-int main()
+/*int main()
 {
     Nave nave;
 
@@ -134,4 +134,4 @@ int main()
     }
 
     return 0;
-}
+}*/
