@@ -1,8 +1,16 @@
 #pragma once
-#include "logica/Pila.hpp"
-#include <SFML/Graphics.hpp>   // sf::RenderWindow, la ventana del juego
-#include <string>
 
+#include "logica/Pila.hpp"
+#include "logica/Mapa.h"
+#include "logica/Recurso.h"
+#include "logica/Inventario.h"
+#include "logica/Reparacion.h"
+#include "logica/GestorEventos.h"
+
+#include <SFML/Graphics.hpp>   // sf::RenderWindow, la ventana del juego
+
+#include <string>
+#include <vector>
 
 class Juego
 {
@@ -10,12 +18,15 @@ class Juego
         void procesarEventos();
         void actualizar();
         void dibujar();
+        void prepararPartida();   // crea todo desde cero (sirve también para reiniciar)
+        void dibujarMapa();
 
         sf::RenderWindow ventana;
-        sf::CircleShape jugador;
         void irA(Estado nuevo);      // vacía la pila y deja solo esa pantalla
         void apilar(Estado nuevo);   // pone una pantalla encima (pausa, ayuda)
         void volver();               // quita la de arriba y regresa a la anterior
+
+        int salaEnPunto(sf::Vector2f punto);   // qué sala está bajo ese punto (-1 si ninguna)
 
         Pila pila;     // la pantalla actual es pila.top()
 
@@ -23,6 +34,15 @@ class Juego
                   float x, float y, sf::Color color = sf::Color::White);
 
         sf::Font fuente;
+
+        Nave nave;
+        std::vector<sf::Vector2f> posiciones;   // dónde se dibuja cada sala (mismo orden que en la nave)
+        int salaActual;
+        int turno;
+        Recurso oxigeno;
+        Inventario inventario;
+        Reparacion reparacion;
+        GestorEventos gestor;
     
     public:
         Juego();          // crea la ventana

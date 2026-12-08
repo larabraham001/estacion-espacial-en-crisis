@@ -9,9 +9,6 @@ using namespace std;
 Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
 {
     ventana.setFramerateLimit(60);
-    jugador.setRadius(20.f);
-    jugador.setFillColor(Color::Green);
-    jugador.setPosition({390.f, 290.f});
 
     if (!fuente.openFromFile(string(RUTA_ASSETS) + "fuentes/DejaVuSans-Bold.ttf"))
     {
@@ -20,11 +17,79 @@ Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
     }
 
     pila.push(Estado::Menu);
+    prepararPartida();
+}
+
+int Juego::salaEnPunto(Vector2f punto)
+{
+    for (int i = 0; i < nave.cantidadSalas(); i++)
+    {
+        float dx = punto.x - posiciones[i].x;
+        float dy = punto.y - posiciones[i].y;
+        if (dx * dx + dy * dy <= 25.f * 25.f)   // ¿cae dentro del círculo de radio 25?
+            return i;
+    }
+    return -1;   // el clic no cayó en ninguna sala
+}
+
+void Juego::prepararPartida()
+{
+    // Yarik
+    nave = Nave();     // vacía todo, así el reinicio funciona
+
+    nave.agregarSala("Puente", 50);
+    nave.agregarSala("Cafeteria", 80);
+    nave.agregarSala("Reactor", 40);
+    nave.agregarSala("Laboratorio", 60);
+    nave.agregarSala("Motores", 70);
+    nave.agregarSala("Seguridad", 30);
+
+    nave.conectar(0, 1, 10);
+    nave.conectar(1, 2, 35);
+    nave.conectar(1, 3, 20);
+    nave.conectar(2, 5, 30);
+    nave.conectar(3, 5, 20);
+    nave.conectar(5, 4, 15);
+
+    posiciones = { {100.f, 300.f}, {250.f, 300.f}, {400.f, 150.f},
+                   {400.f, 450.f}, {700.f, 300.f}, {550.f, 300.f} };
+    salaActual = 0;
+    turno = 0;
+    oxigeno = Recurso("Oxigeno", 100, 1.0f);
+}
+
+void Juego::dibujarMapa()
+{
+    // 1) líneas entre salas vecinas
+    for (int i = 0; i < nave.cantidadSalas(); i++)
+        for (int j = i + 1; j < nave.cantidadSalas(); j++)
+            if (nave.esVecina(i, j))
+            {
+                Vertex linea[] = { {posiciones[i], Color(120, 120, 160)},
+                                   {posiciones[j], Color(120, 120, 160)} };
+                ventana.draw(linea, 2, PrimitiveType::Lines);
+            }
+
+    // 2) un círculo por sala, la actual en verde
+    for (int i = 0; i < nave.cantidadSalas(); i++)
+    {
+        CircleShape sala(25.f);
+        sala.setOrigin({25.f, 25.f});               // el centro es el punto de dibujo
+        sala.setPosition(posiciones[i]);
+        if (i == salaActual)
+            sala.setFillColor(Color::Green);
+        else if (nave.esVecina(salaActual, i))
+            sala.setFillColor(Color(130, 130, 190));    // vecina: se puede ir
+        else
+            sala.setFillColor(Color(80, 80, 110));
+        ventana.draw(sala);
+        dibujarTexto(nave.obtenerNombre(i), 14, posiciones[i].x - 30.f, posiciones[i].y + 30.f);
+    }
 }
 
 void Juego::irA(Estado nuevo)
 {
-    while (!pila.empty())   // la pila no tiene clear(), se vacía así
+    while (!pila.empty())   // vaciar pila
         pila.pop();
     pila.push(nuevo);
 }
@@ -53,7 +118,10 @@ void Juego::procesarEventos()
             {
                 case Estado::Menu:
                     if (tecla->code == Keyboard::Key::Enter)
+                    {   
+                        prepararPartida();
                         irA(Estado::Jugando);
+                    }
                     else if (tecla->code == Keyboard::Key::H)
                         apilar(Estado::Ayuda);
                     else if (tecla->code == Keyboard::Key::Escape)
@@ -89,6 +157,20 @@ void Juego::procesarEventos()
                     break;
             }
         }
+
+        if (const auto* clic = evento->getIf<Event::MouseButtonPressed>())
+        {
+            if (pila.top() == Estado::Jugando && clic->button == Mouse::Button::Left)
+            {
+                int destino = salaEnPunto(Vector2f(clic->position));
+                if (destino != -1 && nave.esVecina(salaActual, destino))
+                {
+                    salaActual = destino;
+                    turno++;
+                    oxigeno -= 5;      // moverse cuesta oxígeno (usa el operador -= de Roy)
+                }
+            }
+        }
     }
 }
 
@@ -111,8 +193,10 @@ void Juego::dibujar()
         
         case Estado::Jugando:
             ventana.clear(Color(10, 40, 20));
-            ventana.draw(jugador);
-            dibujarTexto("JUGANDO", 20, 20.f, 20.f);
+            dibujarMapa();
+            dibujarTexto("Sala: " + nave.obtenerNombre(salaActual), 20, 20.f, 20.f);
+            dibujarTexto("Turno: " + to_string(turno), 20, 20.f, 50.f);
+            dibujarTexto("Oxigeno: " + to_string(oxigeno.actual()) + "/" + to_string(oxigeno.maximo()), 20, 20.f, 80.f);
             dibujarTexto("ESC/P pausa  |  V victoria  |  D derrota", 16,
                          20.f, 560.f, Color(150, 150, 150));
             break;
@@ -120,7 +204,7 @@ void Juego::dibujar()
         case Estado::Pausa:
         {
             ventana.clear(Color(10, 40, 20));
-            ventana.draw(jugador);                          // la partida se sigue viendo
+            dibujarMapa();                              // la partida se sigue viendo
             RectangleShape velo({800.f, 600.f});
             velo.setFillColor(Color(0, 0, 0, 160));     // negro, algo transparente
             ventana.draw(velo);
