@@ -22,6 +22,9 @@ Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
     records.cargar(string(RUTA_ASSETS) + "puntuaciones.dat");
 
     pila.push(Estado::Menu);
+
+    tiempoMensaje = 0.f;
+
     prepararPartida();
 }
 
@@ -82,6 +85,37 @@ void Juego::prepararPartida()
     salaActual = 0;
     turno = 0;
     oxigeno = Recurso("Oxigeno", 100, 0.4f);
+
+    inventario = Inventario(10);
+    reparacion = Reparacion();
+    sistemaEnSala.assign(6, "");
+    objetoEnSala.assign(6, Objeto());
+    hayObjeto.assign(6, false);
+
+    // objetos en las salas
+    objetoEnSala[0] = Objeto{IdObjeto::LLAVE_INGLESA, "Llave inglesa", 1, 2};
+    objetoEnSala[1] = Objeto{IdObjeto::CABLE, "Cable", 1, 1};
+    objetoEnSala[3] = Objeto{IdObjeto::BATERIA, "Bateria", 1, 2};
+    hayObjeto[0] = hayObjeto[1] = hayObjeto[3] = true;
+
+    // sistemas por reparar
+    Sistema reactor;
+    reactor.id = "reactor";
+    reactor.nombre = "Reactor";
+    reactor.requisitos = { {IdObjeto::LLAVE_INGLESA, 1}, {IdObjeto::CABLE, 1} };
+    reparacion.agregarSistema(reactor);
+
+    Sistema motores;
+    motores.id = "motores";
+    motores.nombre = "Motores";
+    motores.requisitos = { {IdObjeto::BATERIA, 1} };
+    reparacion.agregarSistema(motores);
+
+    reparacion.agregarDependencia("motores", "reactor");   // motores necesita el reactor
+
+    sistemaEnSala[2] = "reactor";   // sala 2 = Reactor
+    sistemaEnSala[4] = "motores";   // sala 4 = Motores
+
     reloj.restart();
 }
 
@@ -110,6 +144,24 @@ void Juego::dibujarMapa()
         else
             sala.setFillColor(Color(80, 80, 110));
         ventana.draw(sala);
+        if (hayObjeto[i])
+        {
+            CircleShape marca(6.f);
+            marca.setFillColor(Color::Yellow);
+            marca.setPosition({posiciones[i].x + 12.f, posiciones[i].y - 24.f});
+            ventana.draw(marca);
+        }
+        if (!sistemaEnSala[i].empty())
+        {
+            const Sistema* s = reparacion.obtener(sistemaEnSala[i]);
+            if (s != nullptr && !s->reparado)
+            {
+                CircleShape marca(6.f);
+                marca.setFillColor(Color::Red);
+                marca.setPosition({posiciones[i].x - 18.f, posiciones[i].y - 24.f});
+                ventana.draw(marca);
+            }
+        }
         dibujarTexto(nave.obtenerNombre(i), 14, posiciones[i].x - 30.f, posiciones[i].y + 30.f);
     }
 }
@@ -164,6 +216,10 @@ void Juego::procesarEventos()
                         terminarPartida(true);      // sigue siendo temporal
                     else if (tecla->code == Keyboard::Key::D)
                         terminarPartida(false);     // sigue siendo temporal
+                    else if (tecla->code == Keyboard::Key::E)
+                        recogerObjeto();
+                    else if (tecla->code == Keyboard::Key::R)
+                        repararSala();
                     break;
                 
                 case Estado::Pausa:
@@ -210,6 +266,8 @@ void Juego::procesarEventos()
 void Juego::actualizar()
 {
     float dt = reloj.restart().asSeconds();   // segundos desde el cuadro anterior
+    if (tiempoMensaje > 0.f)
+        tiempoMensaje -= dt;
     if (pila.top() != Estado::Jugando)
         return;                               // en menú o pausa el oxígeno no baja
 
@@ -232,15 +290,22 @@ void Juego::dibujar()
             break;
         
         case Estado::Jugando:
+        {
             ventana.clear(Color(10, 40, 20));
             dibujarMapa();
             dibujarTexto("Sala: " + nave.obtenerNombre(salaActual), 20, 20.f, 20.f);
             dibujarTexto("Turno: " + to_string(turno), 20, 20.f, 50.f);
             dibujarTexto("Oxigeno: " + to_string(oxigeno.actual()) + "/" + to_string(oxigeno.maximo()), 20, 20.f, 80.f);
-            dibujarTexto("ESC/P pausa  |  V victoria  |  D derrota", 16,
-                         20.f, 560.f, Color(150, 150, 150));
-            break;
+            dibujarTexto("E recoger | R reparar | ESC pausa", 16, 20.f, 560.f, Color(150, 150, 150));
+            dibujarTexto("Inventario:", 18, 600.f, 20.f);
+            vector<string> items = inventario.mostrar();
+            for (size_t i = 0; i < items.size(); i++)
+                dibujarTexto(items[i], 16, 600.f, 46.f + i * 22.f);
 
+            if (tiempoMensaje > 0.f)
+                dibujarTexto(mensaje, 20, 20.f, 520.f, Color::Yellow);
+            break;
+        }
         case Estado::Pausa:
         {
             ventana.clear(Color(10, 40, 20));
@@ -328,4 +393,54 @@ void Juego::ejecutar()
         actualizar();
         dibujar();
     }
+}
+
+void Juego::recogerObjeto()
+{
+    if (!hayObjeto[salaActual])
+    {
+        mensaje = "No hay nada que recoger aqui";
+    }
+    else if (inventario.agregar(objetoEnSala[salaActual]))
+    {
+        mensaje = "Recogiste: " + objetoEnSala[salaActual].nombre;
+        hayObjeto[salaActual] = false;
+    }
+    else
+    {
+        mensaje = "Inventario lleno";
+    }
+    tiempoMensaje = 3.f;
+}
+
+void Juego::repararSala()
+{
+    string id = sistemaEnSala[salaActual];
+    if (id.empty())
+    {
+        mensaje = "No hay nada que reparar aqui";
+        tiempoMensaje = 3.f;
+        return;
+    }
+
+    switch (reparacion.reparar(id, inventario))
+    {
+        case ResultadoReparacion::Exito:
+            mensaje = "Sistema reparado";
+            if (reparacion.todoReparado())
+                terminarPartida(true);
+            break;
+        case ResultadoReparacion::YaReparado:
+            mensaje = "Ya estaba reparado";
+            break;
+        case ResultadoReparacion::FaltanDependencias:
+            mensaje = "Primero repara otro sistema";
+            break;
+        case ResultadoReparacion::FaltanObjetos:
+            mensaje = "Te faltan objetos";
+            break;
+        case ResultadoReparacion::SistemaNoExiste:
+            break;
+    }
+    tiempoMensaje = 3.f;
 }

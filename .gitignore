@@ -4,3 +4,4 @@ build/
 output/
 *.exe
 pruebas_locales/
+puntuaciones.dat
