@@ -18,6 +18,8 @@ Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
     }
 
     cargarAyuda();          // lee assets/ayuda.txt
+    puntosPartida = 0;
+    records.cargar(string(RUTA_ASSETS) + "puntuaciones.dat");
 
     pila.push(Estado::Menu);
     prepararPartida();
@@ -38,12 +40,8 @@ void Juego::cargarAyuda()
     string linea;
     while (getline(archivo, linea))              // lee una línea a la vez
     {
-        if (!linea.empty() && linea.back() == '\r')
-            linea.pop_back();                    // quita el salto de línea de Windows
         lineasAyuda.push_back(linea);
     }
-
-    cerr << "Lineas leidas de ayuda.txt: " << lineasAyuda.size() << "\n";
 
     archivo.close();                             // cerramos el archivo
 }
@@ -155,15 +153,17 @@ void Juego::procesarEventos()
                         apilar(Estado::Ayuda);
                     else if (tecla->code == Keyboard::Key::Escape)
                         ventana.close();
+                    else if (tecla->code == Keyboard::Key::T)
+                        apilar(Estado::Records);
                     break;
 
                 case Estado::Jugando:
                     if (tecla->code == Keyboard::Key::Escape || tecla->code == Keyboard::Key::P)
                         apilar(Estado::Pausa);
                     else if (tecla->code == Keyboard::Key::V)
-                        irA(Estado::Victoria);   // temporal, para probar
+                        terminarPartida(true);      // sigue siendo temporal
                     else if (tecla->code == Keyboard::Key::D)
-                        irA(Estado::Derrota);    // temporal, para probar
+                        terminarPartida(false);     // sigue siendo temporal
                     break;
                 
                 case Estado::Pausa:
@@ -176,6 +176,10 @@ void Juego::procesarEventos()
                     break;
                 case Estado::Ayuda:
                     if (tecla->code == Keyboard::Key::Escape || tecla->code == Keyboard::Key::H)
+                        volver();
+                    break;
+                case Estado::Records:
+                    if (tecla->code == Keyboard::Key::Escape || tecla->code == Keyboard::Key::T)
                         volver();
                     break;
 
@@ -211,7 +215,7 @@ void Juego::actualizar()
 
     oxigeno.actualizar(dt);
     if (oxigeno.agotado())
-        irA(Estado::Derrota);
+        terminarPartida(false);
 }
 
 void Juego::dibujar()
@@ -222,8 +226,9 @@ void Juego::dibujar()
             ventana.clear(Color(20, 20, 40));
             dibujarTexto("ESTACION ESPACIAL EN CRISIS", 36, 120.f, 200.f);
             dibujarTexto("Presiona ENTER para jugar", 24, 240.f, 320.f);
-            dibujarTexto("ESC para salir", 18, 330.f, 380.f, Color(150, 150, 150));
             dibujarTexto("H para ayuda", 18, 340.f, 350.f, Color(150, 150, 150));
+            dibujarTexto("T para records", 18, 330.f, 380.f, Color(150, 150, 150));
+            dibujarTexto("ESC para salir", 18, 330.f, 410.f, Color(150, 150, 150));
             break;
         
         case Estado::Jugando:
@@ -261,6 +266,7 @@ void Juego::dibujar()
             dibujarTexto("MISION CUMPLIDA", 48, 190.f, 200.f, Color(180, 255, 180));
             dibujarTexto("La estacion esta a salvo", 24, 270.f, 300.f);
             dibujarTexto("ENTER para volver al menu", 20, 285.f, 400.f, Color(200, 200, 200));
+            dibujarTexto("Puntos: " + to_string(puntosPartida), 24, 330.f, 350.f);
             break;
 
         case Estado::Derrota:
@@ -268,6 +274,20 @@ void Juego::dibujar()
             dibujarTexto("ESTACION PERDIDA", 48, 175.f, 200.f, Color(255, 120, 120));
             dibujarTexto("El saboteador gano esta vez", 24, 250.f, 300.f);
             dibujarTexto("ENTER para volver al menu", 20, 285.f, 400.f, Color(200, 200, 200));
+            break;
+
+        case Estado::Records:
+            ventana.clear(Color(20, 20, 40));
+            dibujarTexto("MEJORES PUNTUACIONES", 32, 200.f, 50.f);
+            if (records.cantidad() == 0)
+                dibujarTexto("Aun no hay puntuaciones", 20, 260.f, 200.f, Color(150, 150, 150));
+            for (int i = 0; i < records.cantidad(); i++)
+            {
+                string linea = to_string(i + 1) + ". " + records.obtener(i).nombre +
+                            "   " + to_string(records.obtener(i).puntos);
+                dibujarTexto(linea, 24, 250.f, 140.f + i * 50.f);
+            }
+            dibujarTexto("ESC / T para volver", 16, 300.f, 560.f, Color(150, 150, 150));
             break;
     }
     
@@ -281,6 +301,23 @@ void Juego::dibujarTexto(const string& contenido, unsigned int tamano,
     texto.setFillColor(color);
     texto.setPosition({x, y});
     ventana.draw(texto);
+}
+
+void Juego::terminarPartida(bool gano)
+{
+    if (gano)
+    {
+        puntosPartida = static_cast<int>(oxigeno.actual()) * 10 - turno * 2;
+        if (puntosPartida < 0)
+            puntosPartida = 0;
+        records.agregar("JUGADOR", puntosPartida);
+        records.guardar(std::string(RUTA_ASSETS) + "puntuaciones.dat");
+        irA(Estado::Victoria);
+    }
+    else
+    {
+        irA(Estado::Derrota);
+    }
 }
 
 void Juego::ejecutar()

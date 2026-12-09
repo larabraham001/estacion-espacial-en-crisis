@@ -6,6 +6,7 @@
 #include "logica/Inventario.h"
 #include "logica/Reparacion.h"
 #include "logica/GestorEventos.h"
+#include "logica/Puntuaciones.hpp"
 
 #include <SFML/Graphics.hpp>   // sf::RenderWindow, la ventana del juego
 
@@ -48,6 +49,10 @@ class Juego
 
         void cargarAyuda();                         // lee ayuda.txt
         std::vector<std::string> lineasAyuda;       // una cadena por cada línea del archivo
+
+        Puntuaciones records;
+        int puntosPartida;
+        void terminarPartida(bool gano);
         
     public:
         Juego();          // crea la ventana
