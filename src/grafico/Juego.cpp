@@ -2,6 +2,7 @@
 #include <optional>
 #include <iostream>   // cerr, para mostrar errores en la terminal
 #include <string>
+#include <fstream>   // ifstream, para leer archivos de texto
 
 using namespace sf;
 using namespace std;
@@ -16,8 +17,35 @@ Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
         ventana.close();   // sin fuente no seguimos; ejecutar() termina solo
     }
 
+    cargarAyuda();          // lee assets/ayuda.txt
+
     pila.push(Estado::Menu);
     prepararPartida();
+}
+
+void Juego::cargarAyuda()
+{
+    lineasAyuda.clear();
+
+    ifstream archivo(string(RUTA_ASSETS) + "ayuda.txt");
+    if (!archivo.is_open())                      // verificamos que sí abrió
+    {
+        cerr << "No se pudo abrir ayuda.txt\n";
+        lineasAyuda.push_back("No se encontro el archivo de ayuda.");
+        return;
+    }
+
+    string linea;
+    while (getline(archivo, linea))              // lee una línea a la vez
+    {
+        if (!linea.empty() && linea.back() == '\r')
+            linea.pop_back();                    // quita el salto de línea de Windows
+        lineasAyuda.push_back(linea);
+    }
+
+    cerr << "Lineas leidas de ayuda.txt: " << lineasAyuda.size() << "\n";
+
+    archivo.close();                             // cerramos el archivo
 }
 
 int Juego::salaEnPunto(Vector2f punto)
@@ -55,7 +83,8 @@ void Juego::prepararPartida()
                    {400.f, 450.f}, {700.f, 300.f}, {550.f, 300.f} };
     salaActual = 0;
     turno = 0;
-    oxigeno = Recurso("Oxigeno", 100, 1.0f);
+    oxigeno = Recurso("Oxigeno", 100, 0.4f);
+    reloj.restart();
 }
 
 void Juego::dibujarMapa()
@@ -176,7 +205,13 @@ void Juego::procesarEventos()
 
 void Juego::actualizar()
 {
+    float dt = reloj.restart().asSeconds();   // segundos desde el cuadro anterior
+    if (pila.top() != Estado::Jugando)
+        return;                               // en menú o pausa el oxígeno no baja
 
+    oxigeno.actualizar(dt);
+    if (oxigeno.agotado())
+        irA(Estado::Derrota);
 }
 
 void Juego::dibujar()
@@ -215,8 +250,10 @@ void Juego::dibujar()
 
         case Estado::Ayuda:
             ventana.clear(Color(20, 20, 40));
-            dibujarTexto("AYUDA", 48, 320.f, 180.f);
-            dibujarTexto("H/ESC para volver", 20, 190.f, 300.f);
+            dibujarTexto("AYUDA", 36, 320.f, 20.f);
+            for (size_t i = 0; i < lineasAyuda.size(); i++)
+                dibujarTexto(lineasAyuda[i], 18, 60.f, 90.f + i * 26.f);
+            dibujarTexto("H / ESC para volver", 16, 300.f, 560.f, Color(150, 150, 150));
             break;
 
         case Estado::Victoria:

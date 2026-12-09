@@ -35,6 +35,8 @@ class Juego
 
         sf::Font fuente;
 
+        sf::Clock reloj;
+
         Nave nave;
         std::vector<sf::Vector2f> posiciones;   // dónde se dibuja cada sala (mismo orden que en la nave)
         int salaActual;
@@ -43,7 +45,10 @@ class Juego
         Inventario inventario;
         Reparacion reparacion;
         GestorEventos gestor;
-    
+
+        void cargarAyuda();                         // lee ayuda.txt
+        std::vector<std::string> lineasAyuda;       // una cadena por cada línea del archivo
+        
     public:
         Juego();          // crea la ventana
         void ejecutar();  // el ciclo del juego
