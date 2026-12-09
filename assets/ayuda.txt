@@ -1,0 +1,15 @@
+OBJETIVO
+Repara los sistemas de la estacion antes de que
+se acabe el oxigeno.
+
+COMO SE JUEGA
+- Haz clic en una sala vecina (la mas clara).
+- Cada movimiento cuesta oxigeno y avanza un turno.
+- Recoge objetos y usalos para reparar.
+- Cuidado con el intruso: si te alcanza, pierdes.
+
+CONTROLES
+Click Izq ... moverse
+P / Esc ..... pausa
+H ........... ayuda
+M ........... menu (desde la pausa)
