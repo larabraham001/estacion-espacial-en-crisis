@@ -53,6 +53,15 @@ class Juego
         Puntuaciones records;
         int puntosPartida;
         void terminarPartida(bool gano);
+
+        std::vector<std::string> sistemaEnSala;   // id del sistema de cada sala ("" si no hay)
+        std::vector<Objeto> objetoEnSala;         // objeto que hay en cada sala
+        std::vector<bool> hayObjeto;              // true si el objeto sigue ahí
+        std::string mensaje;                      // aviso en pantalla
+        float tiempoMensaje;                      // segundos que le quedan al aviso
+
+        void recogerObjeto();
+        void repararSala();
         
     public:
         Juego();          // crea la ventana
