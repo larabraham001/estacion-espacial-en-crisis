@@ -1,15 +1,18 @@
 OBJETIVO
-Repara los sistemas de la estacion antes de que
-se acabe el oxigeno.
+Repara los sistemas antes de que se acabe el oxigeno.
 
 COMO SE JUEGA
-- Haz clic en una sala vecina (la mas clara).
+- Haz clic en una sala vecina (la mas clara) para moverte.
 - Cada movimiento cuesta oxigeno y avanza un turno.
-- Recoge objetos y usalos para reparar.
-- Cuidado con el intruso: si te alcanza, pierdes.
+- Recoge objetos y usalos para reparar sistemas.
+- Los Motores solo se reparan despues del Reactor.
+- Las fugas de gas quitan oxigeno: sellalas.
+- El intruso te persigue: si te alcanza, pierdes.
 
 CONTROLES
-Click Izq ... moverse
+E ........... recoger objeto
+R ........... reparar sistema
+F ........... sellar fuga
 P / Esc ..... pausa
 H ........... ayuda
 M ........... menu (desde la pausa)

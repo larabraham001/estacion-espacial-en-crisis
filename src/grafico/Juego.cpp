@@ -8,7 +8,7 @@
 using namespace sf;
 using namespace std;
 
-Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
+Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis", Style::Titlebar | Style::Close)
 {
     ventana.setFramerateLimit(60);
 
@@ -17,7 +17,7 @@ Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
         cerr << "No se pudo cargar la fuente\n";
         ventana.close();   // sin fuente no seguimos; ejecutar() termina solo
     }
-
+    cargarImagenes();       // lee las imagenes de assets/imagenes
     cargarAyuda();          // lee assets/ayuda.txt
     puntosPartida = 0;
     records.cargar(string(RUTA_ASSETS) + "puntuaciones.dat");
@@ -27,6 +27,62 @@ Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
     tiempoMensaje = 0.f;
     intruso = nullptr;
     prepararPartida();
+}
+
+void Juego::cargarImagenes()
+{
+    string ruta = string(RUTA_ASSETS) + "imagenes/";
+    if (!texFondo.loadFromFile(ruta + "fondo.png")) cerr << "Falta fondo.png\n";
+    if (!texAstronauta.loadFromFile(ruta + "astronauta.png")) cerr << "Falta astronauta.png\n";
+    if (!texAlien.loadFromFile(ruta + "alien.png")) cerr << "Falta alien.png\n";
+    if (!texLlave.loadFromFile(ruta + "llave.png")) cerr << "Falta llave.png\n";
+    if (!texCable.loadFromFile(ruta + "cable.png")) cerr << "Falta cable.png\n";
+    if (!texBateria.loadFromFile(ruta + "bateria.png")) cerr << "Falta bateria.png\n";
+    if (!texFuga.loadFromFile(ruta + "fuga.png")) cerr << "Falta fuga.png\n";
+    if (!texReparar.loadFromFile(ruta + "reparar.png")) cerr << "Falta reparar.png\n";
+
+        // suaviza las imagenes al escalarlas
+    for (Texture* t : {&texFondo, &texAstronauta, &texAlien, &texLlave, &texCable, &texBateria, &texFuga, &texReparar})
+    {
+        t->setSmooth(true);
+        if (!t->generateMipmap())  // true si se pudieron crear
+            cerr << "No se pudo generar mipmap de una imagen\n";
+    }
+}
+
+// Dibuja la imagen centrada en 'centro' con ese alto. Devuelve false si no se cargó.
+bool Juego::dibujarImagen(const Texture& tex, Vector2f centro, float tamano)
+{
+    if (tex.getSize().x == 0)
+        return false;                          // no hay imagen: el que llama dibuja una figura simple
+
+    Sprite sprite(tex);
+    sprite.setOrigin(Vector2f(tex.getSize()) / 2.f);
+    float escala = tamano / static_cast<float>(tex.getSize().y);
+    sprite.setScale({escala, escala});
+    sprite.setPosition(centro);
+    ventana.draw(sprite);
+    return true;
+}
+
+void Juego::dibujarFondo(Color velo)
+{
+    Sprite fondo(texFondo);
+    fondo.setScale({800.f / texFondo.getSize().x, 600.f / texFondo.getSize().y});   // ajusta a la ventana
+    ventana.draw(fondo);
+
+    RectangleShape capa({800.f, 600.f});    // el velo oscuro encima del fondo
+    capa.setFillColor(velo);
+    ventana.draw(capa);
+}
+
+const Texture& Juego::texturaDeObjeto(const string& id)
+{
+    if (id == IdObjeto::LLAVE_INGLESA)
+        return texLlave;
+    if (id == IdObjeto::CABLE)
+        return texCable;
+    return texBateria;
 }
 
 void Juego::cargarAyuda()
@@ -156,53 +212,78 @@ void Juego::dibujarMapa()
         CircleShape sala(25.f);
         sala.setOrigin({25.f, 25.f});               // el centro es el punto de dibujo
         sala.setPosition(posiciones[i]);
-        if (i == salaActual)
+        if (intruso != nullptr && intruso->estaActiva() && intruso->obtenerModuloId() == i)
+            sala.setFillColor(Color(200, 40, 40));      // sala del intruso: roja
+        else if (i == salaActual)
             sala.setFillColor(Color::Green);
         else if (nave.esVecina(salaActual, i))
             sala.setFillColor(Color(130, 130, 190));    // vecina: se puede ir
         else
             sala.setFillColor(Color(80, 80, 110));
         ventana.draw(sala);
+        if (i == salaActual)
+            dibujarImagen(texAstronauta, posiciones[i], 56.f);
+
         if (hayObjeto[i])
         {
-            CircleShape marca(6.f);
-            marca.setFillColor(Color::Yellow);
-            marca.setPosition({posiciones[i].x + 12.f, posiciones[i].y - 24.f});
-            ventana.draw(marca);
+            Vector2f p(posiciones[i].x + 22.f, posiciones[i].y - 22.f);
+            dibujarAnillo(p, 18.f, Color::Green);                         // ← nueva
+            if (!dibujarImagen(texturaDeObjeto(objetoEnSala[i].id), p, 28.f))
+            {
+                CircleShape marca(6.f);
+                marca.setFillColor(Color::Yellow);
+                marca.setPosition({posiciones[i].x + 12.f, posiciones[i].y - 24.f});
+                ventana.draw(marca);
+            }
         }
+
         if (!sistemaEnSala[i].empty())
         {
             const Sistema* s = reparacion.obtener(sistemaEnSala[i]);
             if (s != nullptr && !s->reparado)
             {
-                CircleShape marca(6.f);
-                marca.setFillColor(Color::Red);
-                marca.setPosition({posiciones[i].x - 18.f, posiciones[i].y - 24.f});
-                ventana.draw(marca);
+                Vector2f p(posiciones[i].x - 22.f, posiciones[i].y - 22.f);
+                if (!dibujarImagen(texReparar, p, 28.f))
+                {
+                    CircleShape marca(6.f);
+                    marca.setFillColor(Color::Red);
+                    marca.setPosition({posiciones[i].x - 18.f, posiciones[i].y - 24.f});
+                    ventana.draw(marca);
+                }
             }
         }
+
         dibujarTexto(nave.obtenerNombre(i), 14, posiciones[i].x - 30.f, posiciones[i].y + 30.f);
     }
 
     if (intruso != nullptr && intruso->estaActiva())
     {
-        CircleShape marca(12.f);
-        marca.setOrigin({12.f, 12.f});
-        marca.setFillColor(Color::Red);
-        marca.setPosition(posiciones[intruso->obtenerModuloId()]);
-        ventana.draw(marca);
+        Vector2f p = posiciones[intruso->obtenerModuloId()];
+        if (!dibujarImagen(texAlien, p, 50.f))
+        {
+            CircleShape marca(12.f);
+            marca.setOrigin({12.f, 12.f});
+            marca.setFillColor(Color::Red);
+            marca.setPosition(p);
+            ventana.draw(marca);
+        }
     }
 
-    for (int id : idsFugas)
+        for (int id : idsFugas)
     {
         Amenaza* amenaza = gestor.buscarAmenaza(id);
         if (amenaza != nullptr && amenaza->estaActiva())
         {
-            CircleShape marca(8.f);
-            marca.setFillColor(Color(255, 150, 0));
-            Vector2f p = posiciones[amenaza->obtenerModuloId()];
-            marca.setPosition({p.x - 8.f, p.y + 8.f});
-            ventana.draw(marca);
+            Vector2f sala = posiciones[amenaza->obtenerModuloId()];
+            Vector2f p(sala.x + 22.f, sala.y + 18.f);
+            dibujarAnillo(p, 22.f, Color(255, 150, 0));
+            if (!dibujarImagen(texFuga, p, 34.f))
+            {
+                CircleShape marca(8.f);
+                marca.setFillColor(Color(255, 150, 0));
+                marca.setPosition({sala.x - 8.f, sala.y + 8.f});
+                ventana.draw(marca);
+            }
         }
     }
 }
@@ -342,7 +423,7 @@ void Juego::dibujar()
     switch (pila.top())
     {
         case Estado::Menu:
-            ventana.clear(Color(20, 20, 40));
+            dibujarFondo(Color(0, 0, 20, 100));
             dibujarTexto("ESTACION ESPACIAL EN CRISIS", 36, 120.f, 200.f);
             dibujarTexto("Presiona ENTER para jugar", 24, 240.f, 320.f);
             dibujarTexto("H para ayuda", 18, 340.f, 350.f, Color(150, 150, 150));
@@ -352,7 +433,7 @@ void Juego::dibujar()
         
         case Estado::Jugando:
         {
-            ventana.clear(Color(10, 40, 20));
+            dibujarFondo(Color(0, 0, 0, 120));
             dibujarMapa();
             dibujarTexto("Sala: " + nave.obtenerNombre(salaActual), 20, 20.f, 20.f);
             dibujarTexto("Turno: " + to_string(turno), 20, 20.f, 50.f);
@@ -369,7 +450,7 @@ void Juego::dibujar()
         }
         case Estado::Pausa:
         {
-            ventana.clear(Color(10, 40, 20));
+            dibujarFondo(Color(0, 0, 0, 120));
             dibujarMapa();                              // la partida se sigue viendo
             RectangleShape velo({800.f, 600.f});
             velo.setFillColor(Color(0, 0, 0, 160));     // negro, algo transparente
@@ -380,7 +461,7 @@ void Juego::dibujar()
         }
 
         case Estado::Ayuda:
-            ventana.clear(Color(20, 20, 40));
+            dibujarFondo(Color(0, 0, 0, 210));
             dibujarTexto("AYUDA", 36, 320.f, 20.f);
             for (size_t i = 0; i < lineasAyuda.size(); i++)
                 dibujarTexto(lineasAyuda[i], 18, 60.f, 90.f + i * 26.f);
@@ -388,22 +469,24 @@ void Juego::dibujar()
             break;
 
         case Estado::Victoria:
-            ventana.clear(Color(20, 80, 20));
+        {
+            dibujarFondo(Color(0, 60, 0, 140));
             dibujarTexto("MISION CUMPLIDA", 48, 190.f, 200.f, Color(180, 255, 180));
             dibujarTexto("La estacion esta a salvo", 24, 270.f, 300.f);
             dibujarTexto("ENTER para volver al menu", 20, 285.f, 400.f, Color(200, 200, 200));
             dibujarTexto("Puntos: " + to_string(puntosPartida), 24, 330.f, 350.f);
             break;
-
+        }
         case Estado::Derrota:
-            ventana.clear(Color(80, 20, 20));
+        {
+            dibujarFondo(Color(80, 0, 0, 140));
             dibujarTexto("ESTACION PERDIDA", 48, 175.f, 200.f, Color(255, 120, 120));
             dibujarTexto("El saboteador gano esta vez", 24, 250.f, 300.f);
             dibujarTexto("ENTER para volver al menu", 20, 285.f, 400.f, Color(200, 200, 200));
             break;
-
+        }
         case Estado::Records:
-            ventana.clear(Color(20, 20, 40));
+            dibujarFondo(Color(0, 0, 0, 170));
             dibujarTexto("MEJORES PUNTUACIONES", 32, 200.f, 50.f);
             if (records.cantidad() == 0)
                 dibujarTexto("Aun no hay puntuaciones", 20, 260.f, 200.f, Color(150, 150, 150));
@@ -417,7 +500,7 @@ void Juego::dibujar()
             break;
         
         case Estado::Nombre:
-            ventana.clear(Color(20, 80, 20));
+            dibujarFondo(Color(0, 60, 0, 140));
             dibujarTexto("MISION CUMPLIDA", 48, 190.f, 120.f, Color(180, 255, 180));
             dibujarTexto("Puntos: " + to_string(puntosPartida), 28, 320.f, 220.f);
             dibujarTexto("Escribe tu nombre:", 24, 280.f, 300.f);
@@ -552,7 +635,11 @@ void Juego::procesarEventosDelTurno()
         {
             FugaDeGas* fuga = dynamic_cast<FugaDeGas*>(amenaza);
             if (fuga != nullptr)
+            {
                 oxigeno -= fuga->obtenerDanioPorTurno();
+                mensaje = "Fuga de gas: pierdes oxigeno";
+                tiempoMensaje = 3.f;
+            }
         }
     }
 }
@@ -584,4 +671,13 @@ void Juego::guardarPuntaje()
     if (!records.guardar(string(RUTA_ASSETS) + "puntuaciones.dat"))
         cerr << "No se pudo guardar puntuaciones.dat\n";
     irA(Estado::Victoria);
+}
+
+void Juego::dibujarAnillo(Vector2f centro, float radio, Color color)
+{
+    CircleShape halo(radio);
+    halo.setOrigin({radio, radio});                              // centrado en 'centro'
+    halo.setPosition(centro);
+    halo.setFillColor(Color(color.r, color.g, color.b, 90));     // color translúcido, igual que el del alien
+    ventana.draw(halo);
 }

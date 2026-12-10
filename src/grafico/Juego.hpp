@@ -74,7 +74,13 @@ class Juego
 
         std::string nombreJugador;     // lo que el jugador va escribiendo
         void guardarPuntaje();         // guarda nombre + puntos y pasa a Victoria
-        
+
+        sf::Texture texAstronauta, texAlien, texLlave, texCable, texBateria, texFondo, texFuga, texReparar;
+        void cargarImagenes();
+        bool dibujarImagen(const sf::Texture& tex, sf::Vector2f centro, float tamano);
+        const sf::Texture& texturaDeObjeto(const std::string& id);
+        void dibujarFondo(sf::Color velo = sf::Color(0, 0, 0, 120));   // imagen + velo encima
+        void dibujarAnillo(sf::Vector2f centro, float radio, sf::Color color);   // aro de color con relleno suave
     public:
         Juego();          // crea la ventana
         void ejecutar();  // el ciclo del juego
