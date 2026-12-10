@@ -7,6 +7,7 @@
 #include "logica/Reparacion.h"
 #include "logica/GestorEventos.h"
 #include "logica/Puntuaciones.hpp"
+#include "logica/Intruso.h"
 
 #include <SFML/Graphics.hpp>   // sf::RenderWindow, la ventana del juego
 
@@ -62,6 +63,9 @@ class Juego
 
         void recogerObjeto();
         void repararSala();
+
+        Intruso* intruso;            // apunta al intruso (el dueño del objeto es el gestor)
+        void turnoDelIntruso();      // lo mueve y revisa si te atrapó
         
     public:
         Juego();          // crea la ventana
