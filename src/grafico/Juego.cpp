@@ -3,6 +3,7 @@
 #include <iostream>   // cerr, para mostrar errores en la terminal
 #include <string>
 #include <fstream>   // ifstream, para leer archivos de texto
+#include <memory>    // unique_ptr y make_unique (punteros inteligentes)
 
 using namespace sf;
 using namespace std;
@@ -24,7 +25,7 @@ Juego::Juego() : ventana(VideoMode({800, 600}), "Estacion Espacial en Crisis")
     pila.push(Estado::Menu);
 
     tiempoMensaje = 0.f;
-
+    intruso = nullptr;
     prepararPartida();
 }
 
@@ -72,6 +73,8 @@ void Juego::prepararPartida()
     nave.agregarSala("Laboratorio", 60);
     nave.agregarSala("Motores", 70);
     nave.agregarSala("Seguridad", 30);
+    nave.agregarSala("Enfermeria", 45);
+    nave.agregarSala("Almacen", 55);
 
     nave.conectar(0, 1, 10);
     nave.conectar(1, 2, 35);
@@ -79,18 +82,23 @@ void Juego::prepararPartida()
     nave.conectar(2, 5, 30);
     nave.conectar(3, 5, 20);
     nave.conectar(5, 4, 15);
+    nave.conectar(0, 6, 25);
+    nave.conectar(6, 3, 20);
+    nave.conectar(4, 7, 20);
+    nave.conectar(7, 3, 30);
 
     posiciones = { {100.f, 300.f}, {250.f, 300.f}, {400.f, 150.f},
-                   {400.f, 450.f}, {700.f, 300.f}, {550.f, 300.f} };
+                   {400.f, 450.f}, {700.f, 300.f}, {550.f, 300.f},
+                   {250.f, 500.f}, {650.f, 450.f} };
     salaActual = 0;
     turno = 0;
     oxigeno = Recurso("Oxigeno", 100, 0.4f);
 
     inventario = Inventario(10);
     reparacion = Reparacion();
-    sistemaEnSala.assign(6, "");
-    objetoEnSala.assign(6, Objeto());
-    hayObjeto.assign(6, false);
+    sistemaEnSala.assign(nave.cantidadSalas(), "");
+    objetoEnSala.assign(nave.cantidadSalas(), Objeto());
+    hayObjeto.assign(nave.cantidadSalas(), false);
 
     // objetos en las salas
     objetoEnSala[0] = Objeto{IdObjeto::LLAVE_INGLESA, "Llave inglesa", 1, 2};
@@ -115,6 +123,11 @@ void Juego::prepararPartida()
 
     sistemaEnSala[2] = "reactor";   // sala 2 = Reactor
     sistemaEnSala[4] = "motores";   // sala 4 = Motores
+
+    gestor = GestorEventos();                 // vacía las amenazas de la partida anterior
+    unique_ptr<Intruso> nuevo = make_unique<Intruso>(1, 5);   // id 1, empieza en Seguridad (sala 5)
+    intruso = nuevo.get();                    // guardamos la dirección para usarlo
+    gestor.registrarAmenaza(std::move(nuevo));     // el gestor se vuelve su dueño
 
     reloj.restart();
 }
@@ -163,6 +176,15 @@ void Juego::dibujarMapa()
             }
         }
         dibujarTexto(nave.obtenerNombre(i), 14, posiciones[i].x - 30.f, posiciones[i].y + 30.f);
+    }
+
+    if (intruso != nullptr && intruso->estaActiva())
+    {
+        CircleShape marca(12.f);
+        marca.setOrigin({12.f, 12.f});
+        marca.setFillColor(Color::Red);
+        marca.setPosition(posiciones[intruso->obtenerModuloId()]);
+        ventana.draw(marca);
     }
 }
 
@@ -257,6 +279,7 @@ void Juego::procesarEventos()
                     salaActual = destino;
                     turno++;
                     oxigeno -= 5;      // moverse cuesta oxígeno (usa el operador -= de Roy)
+                    turnoDelIntruso();
                 }
             }
         }
@@ -443,4 +466,20 @@ void Juego::repararSala()
             break;
     }
     tiempoMensaje = 3.f;
+}
+
+void Juego::turnoDelIntruso()
+{
+    if (intruso == nullptr || !intruso->estaActiva())
+        return;
+
+    if (turno % 3 == 0)                        // se mueve cada 3 turnos tuyos
+        intruso->avanzarHacia(nave, salaActual);
+
+    if (intruso->obtenerModuloId() == salaActual)
+    {
+        mensaje = "El intruso te atrapo";
+        tiempoMensaje = 3.f;
+        terminarPartida(false);
+    }
 }
