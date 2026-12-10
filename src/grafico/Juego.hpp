@@ -8,6 +8,7 @@
 #include "logica/GestorEventos.h"
 #include "logica/Puntuaciones.hpp"
 #include "logica/Intruso.h"
+#include "logica/FugaDeGas.h"
 
 #include <SFML/Graphics.hpp>   // sf::RenderWindow, la ventana del juego
 
@@ -66,6 +67,13 @@ class Juego
 
         Intruso* intruso;            // apunta al intruso (el dueño del objeto es el gestor)
         void turnoDelIntruso();      // lo mueve y revisa si te atrapó
+
+        std::vector<int> idsFugas;          // ids de las fugas que ya aparecieron
+        void procesarEventosDelTurno();     // crea fugas programadas y aplica su daño
+        void sellarFuga();                  // desactiva la fuga de la sala actual
+
+        std::string nombreJugador;     // lo que el jugador va escribiendo
+        void guardarPuntaje();         // guarda nombre + puntos y pasa a Victoria
         
     public:
         Juego();          // crea la ventana
