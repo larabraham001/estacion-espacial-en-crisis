@@ -1,5 +1,5 @@
 #include "Juego.hpp"
-#include <optional>
+#include <optional>   // optional, para pollEvent() y getIf() (SFML)
 #include <iostream>   // cerr, para mostrar errores en la terminal
 #include <string>
 #include <fstream>   // ifstream, para leer archivos de texto
@@ -128,6 +128,12 @@ void Juego::prepararPartida()
     unique_ptr<Intruso> nuevo = make_unique<Intruso>(1, 5);   // id 1, empieza en Seguridad (sala 5)
     intruso = nuevo.get();                    // guardamos la dirección para usarlo
     gestor.registrarAmenaza(std::move(nuevo));     // el gestor se vuelve su dueño
+    
+    idsFugas.clear();
+    // Evento(id, turno en que ocurre, sala, id de la amenaza que aparece)
+    gestor.programarEvento(Evento(1, 4, 1, 2));    // turno 4: fuga en Cafeteria
+    gestor.programarEvento(Evento(2, 8, 3, 3));    // turno 8: fuga en Laboratorio
+    gestor.programarEvento(Evento(3, 12, 2, 4));   // turno 12: fuga en Reactor
 
     reloj.restart();
 }
@@ -186,6 +192,19 @@ void Juego::dibujarMapa()
         marca.setPosition(posiciones[intruso->obtenerModuloId()]);
         ventana.draw(marca);
     }
+
+    for (int id : idsFugas)
+    {
+        Amenaza* amenaza = gestor.buscarAmenaza(id);
+        if (amenaza != nullptr && amenaza->estaActiva())
+        {
+            CircleShape marca(8.f);
+            marca.setFillColor(Color(255, 150, 0));
+            Vector2f p = posiciones[amenaza->obtenerModuloId()];
+            marca.setPosition({p.x - 8.f, p.y + 8.f});
+            ventana.draw(marca);
+        }
+    }
 }
 
 void Juego::irA(Estado nuevo)
@@ -208,6 +227,8 @@ void Juego::volver()
 
 void Juego::procesarEventos()
 {
+    Estado estadoInicial = pila.top();   // para ignorar la letra con la que se ganó
+
     while (const optional evento = ventana.pollEvent())
     {
         if (evento->is<Event::Closed>())
@@ -234,14 +255,12 @@ void Juego::procesarEventos()
                 case Estado::Jugando:
                     if (tecla->code == Keyboard::Key::Escape || tecla->code == Keyboard::Key::P)
                         apilar(Estado::Pausa);
-                    else if (tecla->code == Keyboard::Key::V)
-                        terminarPartida(true);      // sigue siendo temporal
-                    else if (tecla->code == Keyboard::Key::D)
-                        terminarPartida(false);     // sigue siendo temporal
                     else if (tecla->code == Keyboard::Key::E)
                         recogerObjeto();
                     else if (tecla->code == Keyboard::Key::R)
                         repararSala();
+                    else if (tecla->code == Keyboard::Key::F)
+                        sellarFuga();
                     break;
                 
                 case Estado::Pausa:
@@ -260,12 +279,30 @@ void Juego::procesarEventos()
                     if (tecla->code == Keyboard::Key::Escape || tecla->code == Keyboard::Key::T)
                         volver();
                     break;
+                
+                case Estado::Nombre:
+                    if (tecla->code == Keyboard::Key::Enter)
+                        guardarPuntaje();
+                    else if (tecla->code == Keyboard::Key::Backspace && !nombreJugador.empty())
+                        nombreJugador.pop_back();
+                    break;
 
                 case Estado::Victoria:
                 case Estado::Derrota:
                     if (tecla->code == Keyboard::Key::Enter)
                         irA(Estado::Menu);
                     break;
+            }
+        }
+
+        if (const auto* texto = evento->getIf<Event::TextEntered>())
+        {
+            if (pila.top() == Estado::Nombre && estadoInicial == Estado::Nombre)
+            {
+                // solo letras, números y símbolos normales (códigos 32 a 126)
+                if (texto->unicode >= 32 && texto->unicode < 127
+                    && static_cast<int>(nombreJugador.size()) < LARGO_NOMBRE - 1)
+                    nombreJugador.push_back(static_cast<char>(texto->unicode));
             }
         }
 
@@ -279,6 +316,7 @@ void Juego::procesarEventos()
                     salaActual = destino;
                     turno++;
                     oxigeno -= 5;      // moverse cuesta oxígeno (usa el operador -= de Roy)
+                    procesarEventosDelTurno();
                     turnoDelIntruso();
                 }
             }
@@ -319,7 +357,7 @@ void Juego::dibujar()
             dibujarTexto("Sala: " + nave.obtenerNombre(salaActual), 20, 20.f, 20.f);
             dibujarTexto("Turno: " + to_string(turno), 20, 20.f, 50.f);
             dibujarTexto("Oxigeno: " + to_string(oxigeno.actual()) + "/" + to_string(oxigeno.maximo()), 20, 20.f, 80.f);
-            dibujarTexto("E recoger | R reparar | ESC pausa", 16, 20.f, 560.f, Color(150, 150, 150));
+            dibujarTexto("E recoger | R reparar | F sellar fuga | ESC pausa", 16, 20.f, 560.f, Color(150, 150, 150));
             dibujarTexto("Inventario:", 18, 600.f, 20.f);
             vector<string> items = inventario.mostrar();
             for (size_t i = 0; i < items.size(); i++)
@@ -377,6 +415,15 @@ void Juego::dibujar()
             }
             dibujarTexto("ESC / T para volver", 16, 300.f, 560.f, Color(150, 150, 150));
             break;
+        
+        case Estado::Nombre:
+            ventana.clear(Color(20, 80, 20));
+            dibujarTexto("MISION CUMPLIDA", 48, 190.f, 120.f, Color(180, 255, 180));
+            dibujarTexto("Puntos: " + to_string(puntosPartida), 28, 320.f, 220.f);
+            dibujarTexto("Escribe tu nombre:", 24, 280.f, 300.f);
+            dibujarTexto(nombreJugador + "_", 32, 280.f, 340.f, Color::Yellow);
+            dibujarTexto("ENTER para guardar", 18, 310.f, 440.f, Color(200, 200, 200));
+            break;
     }
     
     ventana.display();
@@ -395,12 +442,11 @@ void Juego::terminarPartida(bool gano)
 {
     if (gano)
     {
-        puntosPartida = static_cast<int>(oxigeno.actual()) * 10 - turno * 2;
+        puntosPartida = oxigeno.actual() * 10 - turno * 2;
         if (puntosPartida < 0)
             puntosPartida = 0;
-        records.agregar("JUGADOR", puntosPartida);
-        records.guardar(std::string(RUTA_ASSETS) + "puntuaciones.dat");
-        irA(Estado::Victoria);
+        nombreJugador.clear();        // empieza con el nombre vacío
+        irA(Estado::Nombre);          // primero pedimos el nombre
     }
     else
     {
@@ -482,4 +528,60 @@ void Juego::turnoDelIntruso()
         tiempoMensaje = 3.f;
         terminarPartida(false);
     }
+}
+
+void Juego::procesarEventosDelTurno()
+{
+    // 1) eventos que ya tocan: aparecen fugas
+    Evento evento(0, 0, 0, 0);
+    while (gestor.obtenerEventoDelTurno(turno, evento))
+    {
+        gestor.registrarAmenaza(make_unique<FugaDeGas>(evento.getAmenazaId(),
+                                                       evento.getModuloId()));
+        idsFugas.push_back(evento.getAmenazaId());
+        mensaje = "Fuga de gas en " + nave.obtenerNombre(evento.getModuloId());
+        tiempoMensaje = 3.f;
+    }
+
+    // 2) daño de las fugas activas en la sala donde estás
+    for (int id : idsFugas)
+    {
+        Amenaza* amenaza = gestor.buscarAmenaza(id);
+        if (amenaza != nullptr && amenaza->estaActiva()
+            && amenaza->obtenerModuloId() == salaActual)
+        {
+            FugaDeGas* fuga = dynamic_cast<FugaDeGas*>(amenaza);
+            if (fuga != nullptr)
+                oxigeno -= fuga->obtenerDanioPorTurno();
+        }
+    }
+}
+
+void Juego::sellarFuga()
+{
+    for (int id : idsFugas)
+    {
+        Amenaza* amenaza = gestor.buscarAmenaza(id);
+        if (amenaza != nullptr && amenaza->estaActiva()
+            && amenaza->obtenerModuloId() == salaActual)
+        {
+            gestor.desactivarAmenaza(id);
+            mensaje = "Fuga sellada";
+            tiempoMensaje = 3.f;
+            return;
+        }
+    }
+    mensaje = "No hay fugas aqui";
+    tiempoMensaje = 3.f;
+}
+
+void Juego::guardarPuntaje()
+{
+    string nombre = nombreJugador;
+    if (nombre.empty())
+        nombre = "JUGADOR";           // si no escribió nada
+    records.agregar(nombre, puntosPartida);
+    if (!records.guardar(string(RUTA_ASSETS) + "puntuaciones.dat"))
+        cerr << "No se pudo guardar puntuaciones.dat\n";
+    irA(Estado::Victoria);
 }
