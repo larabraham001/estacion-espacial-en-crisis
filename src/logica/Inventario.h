@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 #include <vector>
-#include <unordered_map>
+#include "TablaHash.hpp"
 #include <ostream>
 
 struct Objeto {
@@ -37,7 +37,7 @@ public:
     friend std::ostream& operator<<(std::ostream& os, const Inventario& inv);
 
 private:
-    std::unordered_map<std::string, Objeto> objetos_;
+    TablaHash<Objeto> objetos_;
     int capacidadMax_;
     int pesoActual_ = 0;
 };
