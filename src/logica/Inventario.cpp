@@ -7,21 +7,23 @@ bool Inventario::agregar(const Objeto& objeto) {
     int pesoExtra = objeto.cantidad * objeto.pesoUnitario;
     if (objeto.cantidad <= 0 || pesoActual_ + pesoExtra > capacidadMax_) return false;
 
-    auto it = objetos_.find(objeto.id);
-    if (it != objetos_.end()) it->second.cantidad += objeto.cantidad;
-    else objetos_[objeto.id] = objeto;
+    Objeto* existente = objetos_.buscar(objeto.id);
+    if (existente != nullptr)
+        existente->cantidad += objeto.cantidad;
+    else
+        objetos_.insertar(objeto.id, objeto);
 
     pesoActual_ += pesoExtra;
     return true;
 }
 
 bool Inventario::usar(const string& id, int cantidad) {
-    auto it = objetos_.find(id);
-    if (it == objetos_.end() || cantidad <= 0 || it->second.cantidad < cantidad) return false;
+    Objeto* obj = objetos_.buscar(id);
+    if (obj == nullptr || cantidad <= 0 || obj->cantidad < cantidad) return false;
 
-    pesoActual_ -= cantidad * it->second.pesoUnitario;
-    it->second.cantidad -= cantidad;
-    if (it->second.cantidad == 0) objetos_.erase(it);
+    pesoActual_ -= cantidad * obj->pesoUnitario;
+    obj->cantidad -= cantidad;
+    if (obj->cantidad == 0) objetos_.eliminar(id);
     return true;
 }
 
@@ -30,21 +32,25 @@ bool Inventario::tiene(const string& id, int cantidad) const {
 }
 
 int Inventario::cantidadDe(const string& id) const {
-    auto it = objetos_.find(id);
-    return it == objetos_.end() ? 0 : it->second.cantidad;
+    const Objeto* obj = objetos_.buscar(id);
+    return obj == nullptr ? 0 : obj->cantidad;
 }
 
 vector<string> Inventario::mostrar() const {
     vector<string> lineas;
-    for (const auto& par : objetos_)
-        lineas.push_back(par.second.nombre + " x" + to_string(par.second.cantidad));
+    for (const string& clave : objetos_.claves()) {
+        const Objeto* obj = objetos_.buscar(clave);
+        lineas.push_back(obj->nombre + " x" + to_string(obj->cantidad));
+    }
     return lineas;
 }
 
 ostream& operator<<(ostream& os, const Inventario& inv) {
     os << "Inventario (" << inv.pesoActual_ << "/" << inv.capacidadMax_ << ")" << endl;
-    if (inv.objetos_.empty()) os << "  (vacio)" << endl;
-    for (const auto& par : inv.objetos_)
-        os << "  - " << par.second.nombre << " x" << par.second.cantidad << endl;
+    if (inv.objetos_.vacia()) os << "  (vacio)" << endl;
+    for (const string& clave : inv.objetos_.claves()) {
+        const Objeto* obj = inv.objetos_.buscar(clave);
+        os << "  - " << obj->nombre << " x" << obj->cantidad << endl;
+    }
     return os;
 }
